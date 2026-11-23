@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/core",
+    "crates/tools",
+    "crates/mcp",
+    "crates/tunnel",
+    "crates/server",
+    "app",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+[workspace.dependencies]
+mcp-access-core = { path = "crates/core" }
+mcp-access-tools = { path = "crates/tools" }
+mcp-access-mcp = { path = "crates/mcp" }
+mcp-access-tunnel = { path = "crates/tunnel" }
+mcp-access-server = { path = "crates/server" }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,22 @@
+# Build output
+/target/
+/dist/
+
+# Logs
+*.log
+/logs/
+
+# Local config and secrets (never commit)
+/config.toml
+/config.local.toml
+/secret
+/secret.*
+*.secret
+.env
+.env.*
+
+# Windows debug symbols and editor noise
+*.pdb
+.vscode/
+.idea/
+Thumbs.db
