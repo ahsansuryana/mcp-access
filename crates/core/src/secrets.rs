@@ -126,8 +126,9 @@ impl Secrets {
     }
 }
 
-/// 32 random bytes from the OS CSPRNG, as 64 lowercase hex characters.
-fn random_secret() -> Result<String, SecretsError> {
+/// 32 random bytes from the OS CSPRNG, as 64 lowercase hex characters. Also used for the
+/// per-run session token of the local UI.
+pub fn random_secret() -> Result<String, SecretsError> {
     let mut buf = [0u8; 32];
     getrandom::fill(&mut buf).map_err(|e| SecretsError::Rng(e.to_string()))?;
     Ok(hex_encode(&buf))

@@ -11,5 +11,5 @@ pub use blocklist::Blocklist;
 pub use config::{ApprovalMode, Config, ConfigError, ShellKind, TunnelProvider};
 pub use job::Job;
 pub use sandbox::{Sandbox, SandboxError};
-pub use secrets::{Secrets, SecretsError, redact};
+pub use secrets::{Secrets, SecretsError, random_secret, redact};
 pub use state::{AppPaths, CoreError, SharedState, TunnelStatus};

@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="session-token" content="__SESSION_TOKEN__">
+  <title>mcp-access</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true"></span><span class="brand-name">mcp-access</span></div>
+    <nav class="tabs" aria-label="Menu utama">
+      <button type="button" class="tab" data-tab="setup">Persiapan</button>
+      <button type="button" class="tab" data-tab="dash">Beranda</button>
+      <button type="button" class="tab" data-tab="settings">Pengaturan</button>
+    </nav>
+    <div id="pill" class="pill pill-stopped" role="status">Berhenti</div>
+  </header>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <main>
+    <!-- ===================== PERSIAPAN ===================== -->
+    <section id="view-setup" class="view" hidden>
+      <div class="intro">
+        <h1>Hubungkan Claude ke komputer Anda</h1>
+        <p>Empat langkah singkat. Claude hanya bisa bekerja di folder yang Anda pilih, dan setiap
+          tindakan yang mengubah sesuatu menunggu persetujuan Anda.</p>
+      </div>
+
+      <article class="step" id="step-1">
+        <div class="step-no">1</div>
+        <div class="step-body">
+          <h2>Pilih folder kerja</h2>
+          <p class="muted">Folder tempat Claude boleh membaca dan menulis file. Pilih seperlunya saja,
+            misalnya folder proyek Anda, bukan seluruh drive.</p>
+          <div class="row">
+            <input id="root-input" type="text" spellcheck="false" autocomplete="off"
+                   placeholder="C:\Users\Anda\Proyek" aria-label="Lokasi folder">
+            <button type="button" id="root-add" class="btn">Tambah</button>
+          </div>
+          <p id="root-error" class="field-error" hidden></p>
+          <ul id="root-list" class="chips"></ul>
+          <p class="note"><strong>Catatan:</strong> perintah terminal (<code>bash</code>) tetap bisa
+            menjangkau di luar folder ini jika shell mengizinkan. Karena itu mode persetujuan
+            <em>Tanya dulu</em> dinyalakan secara bawaan.</p>
+        </div>
+      </article>
+
+      <article class="step" id="step-2">
+        <div class="step-no">2</div>
+        <div class="step-body">
+          <h2>Siapkan tunnel</h2>
+          <p class="muted">Tunnel membuat alamat internet tetap yang bisa dijangkau Claude.ai,
+            tanpa membuka port di router Anda.</p>
+
+          <div class="seg" role="radiogroup" aria-label="Penyedia tunnel">
+            <label><input type="radio" name="provider" value="ngrok" checked><span>ngrok (disarankan)</span></label>
+            <label><input type="radio" name="provider" value="cloudflared"><span>Cloudflare</span></label>
+          </div>
+
+          <div id="guide-ngrok" class="guide">
+            <ol>
+              <li>Buka <strong>dashboard.ngrok.com</strong> dan masuk (akun gratis cukup).</li>
+              <li>Di menu <strong>Your Authtoken</strong>, salin token Anda, lalu tempel di bawah.</li>
+              <li>Di menu <strong>Domains</strong>, klik <strong>Create Domain</strong>. Akun gratis
+                mendapat satu domain tetap. Salin namanya tanpa <code>https://</code>, misalnya
+                <code>nama-anda.ngrok-free.app</code>.</li>
+            </ol>
+          </div>
+          <div id="guide-cloudflared" class="guide" hidden>
+            <ol>
+              <li>Cloudflare mensyaratkan sebuah <strong>domain milik Anda yang sudah dikelola di
+                Cloudflare</strong>. Jika belum punya, gunakan ngrok.</li>
+              <li>Di <strong>Zero Trust → Networks → Tunnels</strong>, buat tunnel baru bertipe
+                <strong>Cloudflared</strong> dan salin token-nya.</li>
+              <li>Tambahkan <strong>Public hostname</strong> (misalnya <code>mcp.domain-anda.com</code>)
+                dengan layanan <code id="cf-service">http://localhost:7778</code>.</li>
+            </ol>
+          </div>
+
+          <label class="field">
+            <span id="token-label">Authtoken ngrok</span>
+            <input id="token-input" type="password" autocomplete="off" spellcheck="false">
+            <small id="token-hint" class="muted"></small>
+          </label>
+          <label class="field">
+            <span id="domain-label">Domain tetap</span>
+            <input id="domain-input" type="text" autocomplete="off" spellcheck="false"
+                   placeholder="nama-anda.ngrok-free.app">
+          </label>
+          <p id="tunnel-error" class="field-error" hidden></p>
+          <button type="button" id="tunnel-save" class="btn btn-primary">Simpan</button>
+        </div>
+      </article>
+
+      <article class="step" id="step-3">
+        <div class="step-no">3</div>
+        <div class="step-body">
+          <h2>Nyalakan</h2>
+          <p id="start-text" class="muted">Selesaikan langkah 1 dan 2 dulu.</p>
+          <progress id="install-bar" max="100" value="0" hidden></progress>
+          <p id="install-text" class="muted" hidden></p>
+          <div class="row">
+            <button type="button" id="setup-start" class="btn btn-primary" disabled>Mulai</button>
+            <span id="setup-state" class="state-text"></span>
+          </div>
+        </div>
+      </article>
+
+      <article class="step" id="step-4">
+        <div class="step-no">4</div>
+        <div class="step-body">
+          <h2>Tempel di Claude.ai</h2>
+          <div id="url-box" class="urlbox" hidden>
+            <code id="url-text"></code>
+            <div class="row">
+              <button type="button" id="url-copy" class="btn btn-primary">Salin</button>
+              <button type="button" id="url-reveal" class="btn">Tampilkan</button>
+            </div>
+          </div>
+          <p id="url-empty" class="muted">Alamat muncul di sini setelah tunnel tersambung.</p>
+          <ol class="guide-plain">
+            <li>Buka <strong>claude.ai</strong> → <strong>Pengaturan</strong> → <strong>Konektor</strong>.</li>
+            <li>Pilih <strong>Tambahkan konektor khusus</strong>.</li>
+            <li>Beri nama (misalnya “Komputer saya”), tempel alamat di atas, lalu simpan.</li>
+          </ol>
+          <p class="note warn"><strong>Perlakukan alamat ini seperti kata sandi.</strong> Siapa pun yang
+            memilikinya bisa memberi perintah ke komputer Anda (tetap dibatasi folder dan persetujuan).
+            Jika bocor, buat alamat baru di <em>Pengaturan → Kredensial</em>.</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- ===================== BERANDA ===================== -->
+    <section id="view-dash" class="view" hidden>
+      <div class="grid">
+        <article class="card">
+          <h2>Tunnel</h2>
+          <p id="dash-state" class="big">Berhenti</p>
+          <p id="dash-msg" class="muted" hidden></p>
+          <progress id="dash-install-bar" max="100" value="0" hidden></progress>
+          <p id="dash-install-text" class="muted" hidden></p>
+          <div class="row">
+            <button type="button" id="dash-start" class="btn btn-primary">Mulai</button>
+            <button type="button" id="dash-stop" class="btn">Hentikan</button>
+            <button type="button" id="dash-restart" class="btn">Mulai ulang</button>
+          </div>
+          <p id="dash-mode" class="muted small"></p>
+        </article>
+
+        <article class="card">
+          <h2>Alamat konektor</h2>
+          <div id="dash-url-box" hidden>
+            <code id="dash-url-text" class="urltext"></code>
+            <div class="row">
+              <button type="button" id="dash-url-copy" class="btn btn-primary">Salin</button>
+              <button type="button" id="dash-url-reveal" class="btn">Tampilkan</button>
+            </div>
+          </div>
+          <p id="dash-url-empty" class="muted">Isi domain di Pengaturan atau Persiapan untuk mendapat alamat.</p>
+        </article>
+      </div>
+
+      <article class="card" id="approvals-card">
+        <h2>Menunggu persetujuan <span id="approvals-count" class="count" hidden>0</span></h2>
+        <p id="approvals-empty" class="muted">Tidak ada permintaan.</p>
+        <ul id="approvals-list" class="approvals"></ul>
+      </article>
+
+      <article class="card">
+        <h2>Aktivitas terbaru</h2>
+        <p id="activity-empty" class="muted">Belum ada aktivitas.</p>
+        <div class="table-wrap">
+          <table id="activity-table" class="log" hidden>
+            <thead><tr><th>Waktu</th><th>Alat</th><th>Detail</th><th>Hasil</th></tr></thead>
+            <tbody id="activity-body"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ===================== PENGATURAN ===================== -->
+    <section id="view-settings" class="view" hidden>
+      <form id="settings-form" autocomplete="off">
+        <article class="card">
+          <h2>Folder kerja</h2>
+          <p class="muted">Kosong berarti Claude belum bisa mengakses file apa pun.</p>
+          <div class="row">
+            <input id="s-root-input" type="text" spellcheck="false" placeholder="C:\Users\Anda\Proyek" aria-label="Tambah folder">
+            <button type="button" id="s-root-add" class="btn">Tambah</button>
+          </div>
+          <p id="s-root-error" class="field-error" hidden></p>
+          <ul id="s-root-list" class="chips"></ul>
+        </article>
+
+        <article class="card">
+          <h2>Persetujuan</h2>
+          <div class="choices" id="s-mode">
+            <label class="choice"><input type="radio" name="mode" value="ask">
+              <span><strong>Tanya dulu</strong><small>Setiap perintah terminal dan perubahan file menunggu klik Izinkan.</small></span></label>
+            <label class="choice"><input type="radio" name="mode" value="auto">
+              <span><strong>Otomatis</strong><small>Berjalan tanpa bertanya. Daftar larangan dan folder kerja tetap berlaku.</small></span></label>
+            <label class="choice"><input type="radio" name="mode" value="read_only">
+              <span><strong>Hanya baca</strong><small>Claude hanya bisa melihat dan mencari, tidak bisa mengubah apa pun.</small></span></label>
+          </div>
+          <label class="field narrow">
+            <span>Batas waktu menjawab (detik)</span>
+            <input id="s-approval-timeout" type="number" min="5" max="3600">
+            <small class="muted">Tanpa jawaban sampai batas ini, permintaan otomatis ditolak.</small>
+          </label>
+          <p class="note warn">Perintah terminal tidak dibatasi folder kerja secara teknis. Jangan gunakan
+            mode <em>Otomatis</em> kecuali Anda memahami risikonya.</p>
+        </article>
+
+        <article class="card">
+          <h2>Tunnel</h2>
+          <label class="field narrow">
+            <span>Penyedia</span>
+            <select id="s-provider">
+              <option value="ngrok">ngrok</option>
+              <option value="cloudflared">Cloudflare (tunnel bernama)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Domain / hostname tetap</span>
+            <input id="s-domain" type="text" spellcheck="false" placeholder="nama-anda.ngrok-free.app">
+          </label>
+          <p id="s-tunnel-note" class="note" hidden>Perubahan tunnel berlaku setelah tunnel dimulai ulang.</p>
+        </article>
+
+        <article class="card">
+          <h2>Alat yang tersedia</h2>
+          <div id="s-tools" class="checks"></div>
+        </article>
+
+        <article class="card">
+          <h2>Terminal</h2>
+          <div class="two">
+            <label class="field">
+              <span>Shell</span>
+              <select id="s-shell-kind">
+                <option value="auto">Otomatis (pwsh, powershell, cmd)</option>
+                <option value="pwsh">PowerShell 7</option>
+                <option value="powershell">Windows PowerShell</option>
+                <option value="cmd">cmd</option>
+                <option value="git_bash">Git Bash</option>
+                <option value="wsl">WSL</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Batas waktu perintah (detik)</span>
+              <input id="s-shell-timeout" type="number" min="1" max="3600">
+            </label>
+          </div>
+          <label class="field">
+            <span>Lokasi shell sendiri (opsional)</span>
+            <input id="s-shell-path" type="text" spellcheck="false" placeholder="Kosongkan untuk deteksi otomatis">
+          </label>
+          <label class="field">
+            <span>Daftar larangan (satu pola regex per baris)</span>
+            <textarea id="s-blocklist" rows="7" spellcheck="false"></textarea>
+            <small class="muted">Lapisan tambahan untuk pola berbahaya yang jelas, bukan jaminan keamanan.</small>
+          </label>
+          <p id="s-blocklist-error" class="field-error" hidden></p>
+        </article>
+
+        <article class="card">
+          <h2>Batas</h2>
+          <div class="two">
+            <label class="field"><span>Panjang hasil alat (karakter)</span>
+              <input id="s-output-chars" type="number" min="1000" max="1000000"></label>
+            <label class="field"><span>Ukuran file terbaca (MB)</span>
+              <input id="s-file-mb" type="number" min="1" max="100"></label>
+            <label class="field"><span>Permintaan per menit</span>
+              <input id="s-rate" type="number" min="1" max="10000"></label>
+            <label class="field"><span>Ukuran permintaan maksimum (MB)</span>
+              <input id="s-body-mb" type="number" min="1" max="64"></label>
+          </div>
+        </article>
+
+        <article class="card">
+          <h2>Aplikasi</h2>
+          <div class="two">
+            <label class="field"><span>Port antarmuka ini</span>
+              <input id="s-ui-port" type="number" min="1024" max="65535"></label>
+            <label class="field"><span>Port MCP (untuk tunnel)</span>
+              <input id="s-mcp-port" type="number" min="1024" max="65535"></label>
+          </div>
+          <p id="s-ports-note" class="note" hidden>Port baru berlaku setelah aplikasi dijalankan ulang.</p>
+          <label class="check"><input id="s-autostart" type="checkbox"><span>Jalankan saat Windows menyala</span></label>
+        </article>
+
+        <div class="savebar">
+          <p id="s-error" class="field-error" hidden></p>
+          <button type="submit" id="s-save" class="btn btn-primary">Simpan pengaturan</button>
+          <button type="button" id="s-reset" class="btn">Batalkan perubahan</button>
+        </div>
+      </form>
+
+      <article class="card" id="creds">
+        <h2>Kredensial</h2>
+        <p class="muted">Disimpan terenkripsi untuk akun Windows ini dan tidak pernah ditampilkan kembali.</p>
+        <label class="field">
+          <span>Authtoken ngrok</span>
+          <input id="c-ngrok" type="password" autocomplete="off" spellcheck="false">
+          <small id="c-ngrok-hint" class="muted"></small>
+        </label>
+        <label class="field">
+          <span>Token tunnel Cloudflare</span>
+          <input id="c-cf" type="password" autocomplete="off" spellcheck="false">
+          <small id="c-cf-hint" class="muted"></small>
+        </label>
+        <p id="c-error" class="field-error" hidden></p>
+        <div class="row">
+          <button type="button" id="c-save" class="btn btn-primary">Simpan token</button>
+          <button type="button" id="c-clear-ngrok" class="btn">Hapus token ngrok</button>
+          <button type="button" id="c-clear-cf" class="btn">Hapus token Cloudflare</button>
+        </div>
+        <hr>
+        <h3>Alamat konektor baru</h3>
+        <p class="muted">Membuat kata sandi baru di alamat konektor. Alamat lama langsung berhenti
+          berfungsi dan konektor di Claude.ai harus diperbarui.</p>
+        <button type="button" id="c-rotate" class="btn btn-danger">Buat alamat baru</button>
+      </article>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
