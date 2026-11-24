@@ -11,7 +11,7 @@ workspace = true
 [dependencies]
 mcp-access-core.workspace = true
 tokio = { version = "1.54", features = ["rt", "macros", "sync", "time", "net", "process", "io-util", "fs"] }
-reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "gzip"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.11"

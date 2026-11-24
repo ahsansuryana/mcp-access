@@ -202,3 +202,15 @@ async fn binary_in_app_folder_is_used_without_network() {
         .unwrap();
     assert_eq!(found, exe);
 }
+
+/// Needs internet. Equinox answers with gzip even when the client did not ask for it, so a
+/// client without gzip support sees binary garbage ("expected value at line 1 column 1").
+/// Run with `cargo test -p mcp-access-tunnel -- --ignored`.
+#[tokio::test]
+#[ignore = "talks to update.equinox.io"]
+async fn live_equinox_reply_is_decoded() {
+    let client = crate::manager::download_client();
+    let spec = resolve_spec(&client, Binary::Ngrok).await.unwrap();
+    assert!(spec.url.starts_with("https://bin.equinox.io/"));
+    assert_eq!(spec.sha256.len(), 64);
+}

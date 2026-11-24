@@ -189,7 +189,7 @@ fn local_client() -> Client {
 }
 
 /// Client for vendor downloads: https-only redirects, bounded stalls.
-fn download_client() -> Client {
+pub(crate) fn download_client() -> Client {
     let policy = reqwest::redirect::Policy::custom(|attempt| {
         if attempt.previous().len() >= 5 {
             attempt.error("too many redirects")
