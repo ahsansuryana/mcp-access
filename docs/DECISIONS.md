@@ -60,3 +60,30 @@ tests fall back to NTFS junctions when symlink creation is not permitted.
 
 The blocklist is compiled from config and enforced inside the `bash` tool itself, not only
 at the HTTP layer, so no code path can skip it, including `auto` approval mode.
+
+## D-011: Shell invocation and encoding (M3)
+
+- **PowerShell** gets its script through `-EncodedCommand` (UTF-16LE base64). This removes
+  every command-line quoting and code-page problem. A small prelude forces UTF-8 output, and an
+  epilogue keeps the exact exit code of a failing last native command (PowerShell would
+  otherwise report 1).
+- **cmd.exe** runs the user command in a *nested* `cmd` after `chcp 65001`. Measured on this
+  machine: `chcp 65001 & echo ...` in a single cmd keeps emitting the OEM code page, while a
+  cmd started after the switch emits UTF-8.
+- **Git Bash** is located from `git.exe` (`<root>\bin\bash.exe`) or well-known folders, never
+  from a bare `bash.exe` on `PATH`, which may be the WSL launcher or an MSYS2 shell.
+- Processes start without a console window (`CREATE_NO_WINDOW`) and stdin is closed.
+
+## D-012: Process-tree containment (M3)
+
+- Every command runs in a Windows Job Object with `KILL_ON_JOB_CLOSE`. Timeout terminates the
+  job; dropping the job when the call ends also stops anything left running in the background.
+  This is intentional: a tool call must not leave processes behind.
+- Known limit: the child is assigned to the job right after `spawn`, so a process started by
+  the shell in that first instant could escape. Closing it fully needs `CREATE_SUSPENDED`,
+  which `std::process` does not expose; not worth a raw `CreateProcessW` in the MVP.
+- A non-zero exit code is a normal result (`isError: false`) so the model sees code and output;
+  timeout, blocklist hits, sandbox violations and spawn failures are `isError: true`.
+- Output is captured by reader threads into bounded head+tail buffers, then truncated in the
+  middle to `limits.output_chars`. A background process that keeps a pipe open cannot hang the
+  call: readers get a 2 s grace period after the command exits.

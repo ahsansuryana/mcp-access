@@ -13,6 +13,7 @@ use thiserror::Error;
 
 pub use mcp_access_core::Sandbox;
 
+mod bash;
 mod document;
 mod files;
 mod search;
@@ -164,6 +165,7 @@ impl Registry {
         Self {
             tools: vec![
                 Box::new(view::View),
+                Box::new(bash::Bash),
                 Box::new(files::CreateFile),
                 Box::new(files::StrReplace),
                 Box::new(search::SearchFiles),
