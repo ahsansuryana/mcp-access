@@ -5,7 +5,6 @@
 //! * On timeout the whole process tree is killed through a Job Object.
 //! * The shell is told to emit UTF-8; whatever comes back is decoded lossily.
 
-mod job;
 mod shell;
 
 use std::io::Read;
@@ -20,7 +19,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::{Content, Tool, ToolContext, ToolError, ToolOutput, parse_args, truncate_middle};
-use job::Job;
+use mcp_access_core::Job;
 
 /// Upper bound for a requested timeout.
 const MAX_TIMEOUT_SECS: u64 = 3600;

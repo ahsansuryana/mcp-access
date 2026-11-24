@@ -125,3 +125,45 @@ at the HTTP layer, so no code path can skip it, including `auto` approval mode.
   Secrets are replaced with `***` in the serialized line, so they cannot reach disk even if a
   command contains them. Rotation at 5 MB (configurable in code), keeping 3 old files.
 - Result text is flattened and cut to 300 characters; the full output is never stored.
+
+## D-017: Tunnel binaries are downloaded only with a vendor checksum (M5)
+
+- Lookup order: the app's `bin` folder, then `PATH`. Only when neither has the program is it
+  downloaded, and it is verified before it is ever executed.
+- ngrok publishes no checksum file. The updater API that `ngrok update` itself uses
+  (`update.equinox.io/check`) returns a versioned URL and the SHA-256 of the executable; it was
+  compared against a real `ngrok.exe` 3.39.13 and matched. cloudflared uses the SHA-256 digest
+  and size from the GitHub release API.
+- A download is deleted on any size or checksum mismatch, above a 200 MB cap, or when the
+  metadata points outside the expected vendor hosts. Redirects must stay on https.
+- Risk: the ngrok application id is read from the agent binary. If ngrok changes it, the
+  download fails with a clear message and the user can place `ngrok.exe` in `bin` by hand.
+
+## D-018: Tunnel secrets travel by environment, never by command line (M5)
+
+- `NGROK_AUTHTOKEN` and `TUNNEL_TOKEN` are set on the child only, so tokens stay out of the
+  process listing. Both variables were verified against ngrok 3.39.13 and cloudflared 2026.8.2.
+- ngrok runs with `--url=https://<domain>` (`--domain` is deprecated) and a generated config
+  that pins the local status API to loopback. The tunnel targets the MCP port only (D-006).
+- Every line read from the child, and every status message, passes through `redact` and is cut
+  to 300 characters, so a token echoed by the child cannot reach the UI or the logs.
+
+## D-019: The Job Object lives in `core` (M5)
+
+- `bash` and the tunnel both need kill-on-close containment, so the module moved from `tools` to
+  `core/src/job.rs`. It gained `assign_raw` for tokio children and explicit `Send`/`Sync`
+  (a Job Object handle is a process-wide kernel handle; the type only calls thread-safe APIs).
+- Dropping the supervisor's process handle ends the child tree even if the app is killed.
+
+## D-020: Supervision policy for the tunnel (M5)
+
+- Readiness is probed on the tunnel's own loopback endpoints (ngrok `/api/tunnels`, cloudflared
+  `/ready`), with a client that never uses a proxy. Three missed probes after connecting show
+  `starting` again while the vendor agent reconnects by itself.
+- A crash or failed start is retried with exponential backoff (1 s up to 60 s). A session that
+  stayed connected for 60 s resets the backoff and the failure count.
+- Problems that retrying cannot fix (rejected token, missing domain or token, domain in use) are
+  fatal: the tunnel stops, shows the reason and waits for the user. After 6 consecutive failures
+  the supervisor also gives up. A manual start begins a fresh round.
+- The fatal ngrok codes 108, 121 and 334 were written from documentation, not tested with a
+  real account. If one is wrong, the 6-failure limit still prevents endless retrying.

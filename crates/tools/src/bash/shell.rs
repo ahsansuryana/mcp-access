@@ -1,7 +1,7 @@
 //! Shell detection and command-line construction.
 //!
 //! Windows specifics (well-known install paths, `CREATE_NO_WINDOW`, `raw_arg` quoting for
-//! `cmd.exe`) are kept in this module and `job.rs` so the rest of the crate stays portable.
+//! `cmd.exe`) are kept in this module and `mcp_access_core::job` so the rest of the crate stays portable.
 
 use std::env;
 use std::path::{Path, PathBuf};

@@ -1,4 +1,4 @@
-//! Process-tree containment.
+//! Process-tree containment, shared by the `bash` tool and the tunnel manager.
 //!
 //! On Windows every command runs inside a Job Object created with
 //! `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`. Terminating the job (timeout) or dropping it (command
@@ -11,7 +11,7 @@
 #[cfg(windows)]
 mod imp {
     use std::ffi::c_void;
-    use std::os::windows::io::AsRawHandle;
+    use std::os::windows::io::{AsRawHandle, RawHandle};
     use std::process::Child;
 
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
@@ -23,6 +23,12 @@ mod imp {
 
     /// Owned Job Object handle.
     pub struct Job(HANDLE);
+
+    // SAFETY: a Job Object handle is a process-wide kernel handle. Windows allows using it
+    // from any thread, and `Job` only calls thread-safe kernel functions with it.
+    unsafe impl Send for Job {}
+    // SAFETY: see above; all methods take `&self` and only call thread-safe kernel functions.
+    unsafe impl Sync for Job {}
 
     impl Job {
         /// Create a kill-on-close job, or `None` if Windows refuses.
@@ -57,9 +63,16 @@ mod imp {
 
         /// Put a freshly spawned child into the job. Returns false if Windows refuses.
         pub fn assign(&self, child: &Child) -> bool {
-            // SAFETY: both handles are valid for the duration of the call (the child is
-            // borrowed, the job is owned by `self`).
-            unsafe { AssignProcessToJobObject(self.0, child.as_raw_handle() as HANDLE) != 0 }
+            self.assign_raw(child.as_raw_handle())
+        }
+
+        /// Same as [`Job::assign`] for a child that is not a `std::process::Child`
+        /// (for example a tokio child, via its raw handle). The handle must stay valid
+        /// for the duration of the call.
+        pub fn assign_raw(&self, handle: RawHandle) -> bool {
+            // SAFETY: the caller guarantees `handle` is a live process handle for the
+            // duration of the call; the job is owned by `self`.
+            unsafe { AssignProcessToJobObject(self.0, handle as HANDLE) != 0 }
         }
 
         /// Kill every process in the job immediately.
