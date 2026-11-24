@@ -87,3 +87,41 @@ at the HTTP layer, so no code path can skip it, including `auto` approval mode.
 - Output is captured by reader threads into bounded head+tail buffers, then truncated in the
   middle to `limits.output_chars`. A background process that keeps a pipe open cannot hang the
   call: readers get a 2 s grace period after the command exits.
+
+## D-013: Own minimal MCP protocol, stateless, dual-era (M4)
+
+- The protocol is implemented in `crates/mcp` instead of using `rmcp`: the MVP needs only
+  `initialize`, `ping`, `tools/list`, `tools/call`, so a small engine is easier to audit.
+- The server keeps no session state. Legacy clients (2025-03-26 to 2025-11-25) get an
+  `initialize` answer without a session id, which the spec allows. Clients of revision
+  2026-07-28 are recognised by `params._meta` and validated against the `MCP-Protocol-Version`,
+  `Mcp-Method` and `Mcp-Name` headers; results carry `resultType` and cache hints (`ttlMs: 0`).
+- GET (SSE stream) and DELETE answer 405: nothing is ever pushed to the client, and 405 is the
+  documented way to say so.
+
+## D-014: Auth and throttling on the public endpoint (M4)
+
+- Checks run in this order: authentication, rate limit, method, body size.
+- Failed logins have their own limiter (30 per minute). Only failures are counted, so a guesser
+  gets throttled but can never consume the owner's quota or lock the owner out.
+- Rate limit and body limit are read from the live config on every request.
+- Request URIs are never logged because `/mcp/<secret>` contains the secret.
+- No `Origin` check on `/mcp*`: the endpoint is reached by Claude's servers, not browsers, and
+  the secret in the URL is unknown to any cross-site page. The loopback UI and config API
+  (M6) do check `Host` and `Origin`.
+
+## D-015: One tool host for approval, execution and audit (M4)
+
+- `AccessHost` is the only path from HTTP to a tool. Order: allowed by config and mode,
+  approval (write tools in `ask` mode), run on a blocking thread with a fresh config snapshot,
+  audit entry. Blocklist and sandbox live inside the tools, so no path skips them.
+- Denied, timed-out and not-allowed calls are audited too. An unreachable audit file logs a
+  warning but does not fail the call.
+- Approval prompts show only the command or path, redacted for secrets and cut to 600 chars.
+
+## D-016: Audit log format (M4)
+
+- `audit.jsonl` in the audit directory, one JSON object per call, appended with `O_APPEND`.
+  Secrets are replaced with `***` in the serialized line, so they cannot reach disk even if a
+  command contains them. Rotation at 5 MB (configurable in code), keeping 3 old files.
+- Result text is flattened and cut to 300 characters; the full output is never stored.

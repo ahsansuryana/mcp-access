@@ -13,3 +13,12 @@ mcp-access-core.workspace = true
 mcp-access-tools.workspace = true
 mcp-access-mcp.workspace = true
 mcp-access-tunnel.workspace = true
+axum = "0.8"
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "sync", "time", "net"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tracing = "0.1"
+
+[dev-dependencies]
+tempfile = "3.27"
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util"] }
