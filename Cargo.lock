@@ -1023,6 +1023,7 @@ dependencies = [
  "mcp-access-server",
  "mcp-access-tools",
  "mcp-access-tunnel",
+ "tokio",
 ]
 
 [[package]]

@@ -14,3 +14,4 @@ mcp-access-tools.workspace = true
 mcp-access-mcp.workspace = true
 mcp-access-tunnel.workspace = true
 mcp-access-server.workspace = true
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "net", "sync", "signal"] }
