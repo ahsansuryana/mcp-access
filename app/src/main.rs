@@ -1,63 +1,90 @@
-//! mcp-access binary. Until the tray arrives (M7) this runs headless: it serves the local UI
-//! and the `/mcp` endpoint, and stops on Ctrl+C.
+//! mcp-access binary: system tray on the main thread, services on a tokio runtime.
+//!
+//! `--headless` skips the tray and runs until Ctrl+C (useful for development and CI).
 
-use std::error::Error;
+// No console window in release builds; errors go to log files and a message box instead.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+mod autostart;
+mod backend;
+mod icons;
+mod logging;
+mod platform;
+mod tray;
+mod tray_model;
+
 use std::sync::Arc;
 
-use mcp_access_core::{AppPaths, SharedState};
-use mcp_access_mcp::AuditLog;
-use mcp_access_server::{Approvals, McpApp, UiApp, secret_values, serve, serve_ui};
-use mcp_access_tunnel::TunnelManager;
-use tokio::net::TcpListener;
-use tokio::sync::watch;
+use mcp_access_core::{AppPaths, Config, SharedState};
+use single_instance::SingleInstance;
 
-fn main() -> Result<(), Box<dyn Error>> {
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()?;
-    runtime.block_on(run())
+use crate::backend::Backend;
+
+/// Name of the process-wide lock that keeps a second copy from starting.
+const INSTANCE_NAME: &str = "mcp-access.single-instance.v1";
+
+fn main() {
+    let code = match run() {
+        Ok(()) => 0,
+        Err(message) => {
+            tracing::error!("fatal: {message}");
+            platform::fatal_dialog("mcp-access", &message);
+            1
+        }
+    };
+    // Guards and the runtime were dropped when `run` returned, so logs are flushed.
+    std::process::exit(code);
 }
 
-async fn run() -> Result<(), Box<dyn Error>> {
-    let paths = AppPaths::from_env()?;
-    let audit_dir = paths.audit_dir();
-    let state = Arc::new(SharedState::load(paths)?);
-    let cfg = state.config();
+fn run() -> Result<(), String> {
+    let headless = std::env::args().any(|a| a == "--headless");
+    let paths = AppPaths::from_env().map_err(|e| format!("Folder data tidak ditemukan: {e}"))?;
 
-    let secrets_state = Arc::clone(&state);
-    let audit = Arc::new(AuditLog::new(&audit_dir, 10_000_000, 5, move || {
-        secret_values(&secrets_state)
-    })?);
-    let approvals = Arc::new(Approvals::new());
-    let tunnel = Arc::new(TunnelManager::spawn(Arc::clone(&state)));
+    let _log_guard = logging::init(&paths.logs_dir());
+    logging::install_panic_hook(paths.logs_dir());
 
-    // Both listeners are loopback-only; the tunnel is what exposes `/mcp` to the internet.
-    let ui_listener = TcpListener::bind(("127.0.0.1", cfg.server.ui_port)).await?;
-    let mcp_listener = TcpListener::bind(("127.0.0.1", cfg.server.mcp_port)).await?;
+    // Keep the lock alive until the function ends.
+    let instance = SingleInstance::new(INSTANCE_NAME)
+        .map_err(|e| format!("Pemeriksaan instance gagal: {e}"))?;
+    if !instance.is_single() {
+        // The first copy is already running: show its dashboard and leave.
+        let port = Config::load(&paths.config_file())
+            .map(|c| c.server.ui_port)
+            .unwrap_or(7777);
+        tracing::info!("already running; opening the dashboard");
+        platform::open_url(&format!("http://127.0.0.1:{port}/"));
+        return Ok(());
+    }
 
-    let ui = UiApp::new(
-        Arc::clone(&state),
-        tunnel,
-        Arc::clone(&approvals),
-        Arc::clone(&audit),
-        cfg.server.ui_port,
-    )?;
-    let mcp = McpApp::new(state, approvals, audit);
+    let state = Arc::new(
+        SharedState::load(paths).map_err(|e| format!("Konfigurasi tidak bisa dimuat: {e}"))?,
+    );
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| format!("Runtime gagal dimulai: {e}"))?;
+    let backend = runtime.block_on(Backend::start(Arc::clone(&state)))?;
 
-    let (stop_tx, stop_rx) = watch::channel(false);
-    let wait = |mut rx: watch::Receiver<bool>| async move {
-        let _ = rx.wait_for(|stopped| *stopped).await;
+    if headless {
+        let port = state.config().server.ui_port;
+        eprintln!("mcp-access berjalan (tanpa tray).");
+        eprintln!("  Dashboard : http://127.0.0.1:{port}/");
+        eprintln!("  Tekan Ctrl+C untuk berhenti.");
+        runtime.block_on(async {
+            let _ = tokio::signal::ctrl_c().await;
+        });
+        runtime.block_on(backend.shutdown());
+        return Ok(());
+    }
+
+    let handles = tray::Handles {
+        state,
+        tunnel: Arc::clone(&backend.tunnel),
+        approvals: Arc::clone(&backend.approvals),
     };
-    let ui_task = tokio::spawn(serve_ui(ui_listener, ui, wait(stop_rx.clone())));
-    let mcp_task = tokio::spawn(serve(mcp_listener, mcp, wait(stop_rx)));
-
-    eprintln!("mcp-access berjalan.");
-    eprintln!("  Dashboard : http://localhost:{}/", cfg.server.ui_port);
-    eprintln!("  Tekan Ctrl+C untuk berhenti.");
-
-    tokio::signal::ctrl_c().await?;
-    let _ = stop_tx.send(true);
-    let _ = ui_task.await;
-    let _ = mcp_task.await;
-    Ok(())
+    let tray_result = tray::run(runtime.handle(), handles);
+    // The tray icon is gone by now; stop the tunnel and listeners before exiting, even if the
+    // tray failed to start.
+    runtime.block_on(backend.shutdown());
+    tray_result
 }

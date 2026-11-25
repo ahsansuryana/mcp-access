@@ -167,3 +167,36 @@ at the HTTP layer, so no code path can skip it, including `auto` approval mode.
   the supervisor also gives up. A manual start begins a fresh round.
 - The fatal ngrok codes 108, 121 and 334 were written from documentation, not tested with a
   real account. If one is wrong, the 6-failure limit still prevents endless retrying.
+
+## D-022: Tray stack and thread layout (M7)
+
+- `tao` 0.37 with `tray-icon` 0.26.1. `tao` 0.38 pulls `gtk` 0.19 while `tray-icon` 0.26 pulls
+  `gtk` 0.18 (both link `gtk-3`), so Cargo cannot resolve them together even on Windows. Move to
+  `tao` 0.38 once `tray-icon` follows.
+- The event loop runs on the main thread through `run_return`, so destructors (tray icon, log
+  guard, runtime) run on exit. Backend events reach it through an `EventLoopProxy`.
+- Icons are drawn in code (`icons.rs`); no asset files. A blue badge marks pending approvals.
+- All labels and notification rules live in `tray_model.rs` and are unit-tested without a GUI.
+
+## D-023: Toasts use the PowerShell app id (M7)
+
+An unpackaged `.exe` has no registered AppUserModelID, so Windows would drop its toasts. The
+well-known PowerShell id is used instead. Side effect: the toast shows "Windows PowerShell" as
+its source. Toasts are informational only; approvals are still answered in the dashboard.
+
+## D-024: Second launch opens the first instance's dashboard (M7)
+
+`single-instance` only detects a running copy. The second process reads `ui_port` from
+`config.toml`, opens `http://127.0.0.1:<port>/` and exits. No IPC channel is needed.
+
+## D-025: Autostart follows the config (M7)
+
+`app.autostart` in `config.toml` is the source of truth. The registry entry (HKCU `Run`) is
+changed only when it differs from the config: at start, when the tray check box is toggled, and
+when the web UI changes the setting (polled every 2 s).
+
+## D-026: Logging and panics (M7)
+
+Daily rotating files, 7 kept, in `logs_dir`. Release builds have no console, so a fatal startup
+error also shows a message box. Panics are appended synchronously to `panic.log` because the
+release profile aborts and a buffered logger would lose the message.

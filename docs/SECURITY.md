@@ -39,3 +39,12 @@ This document is extended in later milestones and audited in M8.
 - **The ngrok download relies on the vendor updater API** for its checksum, because ngrok
   publishes no checksum file. A compromise of that API would defeat the check; placing a
   trusted `ngrok.exe` in the app's `bin` folder avoids the download entirely.
+
+## Added in M7
+
+- **"Salin URL MCP" puts the secret on the clipboard.** On Windows the copy is excluded from
+  clipboard history (Win+V) and cloud sync, but other programs running as the user can still read
+  the clipboard while the URL is on it.
+- **Toasts show request text.** Approval toasts show the tool and a redacted, shortened summary
+  (at most 120 characters); they can appear on a locked screen depending on Windows settings.
+- **Autostart** writes only the current user's `Run` key; no admin rights are used.

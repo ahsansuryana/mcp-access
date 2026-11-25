@@ -14,4 +14,19 @@ mcp-access-tools.workspace = true
 mcp-access-mcp.workspace = true
 mcp-access-tunnel.workspace = true
 mcp-access-server.workspace = true
-tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "net", "sync", "signal"] }
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "net", "sync", "signal", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
+tracing-appender = "0.2"
+single-instance = "0.3"
+tray-icon = "0.26.1"
+tao = "0.37"
+auto-launch = "0.6"
+arboard = { version = "3.7", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+tauri-winrt-notification = "0.8"
+
+[dev-dependencies]
+tempfile = "3.27"
