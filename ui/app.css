@@ -90,7 +90,7 @@ code {
 }
 
 .brand { display: flex; align-items: center; gap: .55rem; font-weight: 700; }
-.mark { width: 14px; height: 14px; border-radius: 4px; background: var(--accent); }
+.mark { width: 28px; height: auto; display: block; }
 
 .tabs { display: flex; gap: .25rem; margin-left: .5rem; flex: 1; flex-wrap: wrap; }
 

@@ -39,6 +39,7 @@ use crate::approval::Approvals;
 const INDEX_HTML: &str = include_str!("../../../ui/index.html");
 const APP_CSS: &str = include_str!("../../../ui/app.css");
 const APP_JS: &str = include_str!("../../../ui/app.js");
+const LOGO_SVG: &str = include_str!("../../../assets/logo.svg");
 
 const TOKEN_PLACEHOLDER: &str = "__SESSION_TOKEN__";
 const TOKEN_HEADER: &str = "x-session-token";
@@ -113,6 +114,7 @@ pub fn ui_router(app: UiApp) -> Router {
         .route("/", get(index))
         .route("/app.css", get(css))
         .route("/app.js", get(js))
+        .route("/logo.svg", get(logo))
         .route("/favicon.ico", get(no_content))
         .nest("/api", api)
         .layer(axum::extract::DefaultBodyLimit::max(MAX_API_BODY))
@@ -211,6 +213,10 @@ async fn css() -> Response {
 
 async fn js() -> Response {
     ([(CONTENT_TYPE, "text/javascript; charset=utf-8")], APP_JS).into_response()
+}
+
+async fn logo() -> Response {
+    ([(CONTENT_TYPE, "image/svg+xml")], LOGO_SVG).into_response()
 }
 
 async fn no_content() -> StatusCode {

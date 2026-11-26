@@ -233,6 +233,19 @@ async fn css_and_js_are_served() {
     assert!(!js.body.contains(&h.token));
 }
 
+#[tokio::test]
+async fn logo_is_served_as_svg_and_the_page_uses_it() {
+    let h = start().await;
+    let logo = h.get("/logo.svg", &[]).await;
+    assert_eq!(logo.status, 200);
+    assert!(logo.headers.contains("content-type: image/svg+xml"));
+    assert!(logo.body.starts_with("<svg"));
+    // Provenance metadata from the image generator must not be shipped.
+    assert!(!logo.body.contains("c2pa"));
+    let page = h.get("/", &[]).await;
+    assert!(page.body.contains("href=\"/logo.svg\""));
+}
+
 // ---------------------------------------------------------------------------------------------
 // guard: host, origin, token, content type
 

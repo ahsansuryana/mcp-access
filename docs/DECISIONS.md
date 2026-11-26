@@ -200,3 +200,13 @@ when the web UI changes the setting (polled every 2 s).
 Daily rotating files, 7 kept, in `logs_dir`. Release builds have no console, so a fatal startup
 error also shows a message box. Panics are appended synchronously to `panic.log` because the
 release profile aborts and a buffered logger would lose the message.
+
+## D-027: Logo and icons
+
+`assets/logo.svg` is the single source (a copy of the supplied artwork without its C2PA metadata
+block). `scripts/make-icons.py` rasterises it with Edge/Chrome into `assets/icon.ico` (exe,
+installer, shortcuts) and `assets/tray-logo-32.rgba` (tray base); both outputs are committed so a
+normal build needs neither Edge nor Python. `app/build.rs` embeds the icon and version info in the
+exe. The tray icon is the logo plus a status dot (green/grey/amber/red) in the bottom-right corner
+and the blue "approval pending" badge top-right, replacing the plain coloured disc. The dashboard
+serves the SVG at `/logo.svg` (brand mark and favicon).
