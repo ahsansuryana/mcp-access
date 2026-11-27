@@ -1,6 +1,9 @@
 //! mcp-access binary: system tray on the main thread, services on a tokio runtime.
 //!
 //! `--headless` skips the tray and runs until Ctrl+C (useful for development and CI).
+//!
+//! `--autostart=on|off` and `--start-tunnel=on|off` change the start-up options and exit; the
+//! installer uses them for the choices made in its wizard.
 
 // No console window in release builds; errors go to log files and a message box instead.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
@@ -10,6 +13,7 @@ mod backend;
 mod icons;
 mod logging;
 mod platform;
+mod startup;
 mod tray;
 mod tray_model;
 
@@ -28,7 +32,11 @@ fn main() {
         Ok(()) => 0,
         Err(message) => {
             tracing::error!("fatal: {message}");
-            platform::fatal_dialog("mcp-access", &message);
+            // Run by the installer: no dialog, it could block a silent install.
+            let args: Vec<String> = std::env::args().collect();
+            if !startup::is_requested(&args) {
+                platform::fatal_dialog("mcp-access", &message);
+            }
             1
         }
     };
@@ -37,7 +45,8 @@ fn main() {
 }
 
 fn run() -> Result<(), String> {
-    let headless = std::env::args().any(|a| a == "--headless");
+    let args: Vec<String> = std::env::args().collect();
+    let headless = args.iter().any(|a| a == "--headless");
     let paths = AppPaths::from_env().map_err(|e| format!("Folder data tidak ditemukan: {e}"))?;
 
     let _log_guard = logging::init(&paths.logs_dir());
@@ -46,6 +55,14 @@ fn run() -> Result<(), String> {
     // Keep the lock alive until the function ends.
     let instance = SingleInstance::new(INSTANCE_NAME)
         .map_err(|e| format!("Pemeriksaan instance gagal: {e}"))?;
+    if startup::is_requested(&args) {
+        // Configure and leave. A running copy keeps its settings in memory and would overwrite
+        // the change, so refuse instead of racing it.
+        if !instance.is_single() {
+            return Err("mcp-access sedang berjalan; tutup dulu sebelum mengubah opsi.".into());
+        }
+        return startup::run(&startup::parse(&args)?, &paths);
+    }
     if !instance.is_single() {
         // The first copy is already running: show its dashboard and leave.
         let port = Config::load(&paths.config_file())
@@ -64,6 +81,10 @@ fn run() -> Result<(), String> {
         .build()
         .map_err(|e| format!("Runtime gagal dimulai: {e}"))?;
     let backend = runtime.block_on(Backend::start(Arc::clone(&state)))?;
+    if startup::should_start_tunnel(&state.config()) {
+        tracing::info!("starting the tunnel (option: start with the app)");
+        backend.tunnel.start();
+    }
 
     if headless {
         let port = state.config().server.ui_port;

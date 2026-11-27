@@ -31,6 +31,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "autostart"; Description: "Start MCP Access automatically when Windows starts"; GroupDescription: "Background:"
+Name: "autostart\tunnel"; Description: "Also start the MCP tunnel automatically (the public link for Claude.ai)"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
 
 [Files]
@@ -41,11 +42,9 @@ Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
-[Registry]
-; Same key/name the tray menu's "run at startup" switch uses (auto-launch crate).
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "mcp-access"; ValueData: """{app}\{#AppExe}"""; Tasks: autostart; Flags: uninsdeletevalue
-
 [Run]
+; Record the wizard choices (config file + Windows start-up entry) before the app is launched.
+Filename: "{app}\{#AppExe}"; Parameters: "{code:StartupArguments}"; Flags: runhidden waituntilterminated
 Filename: "{app}\{#AppExe}"; Description: "Launch {#AppName} now"; Flags: nowait postinstall skipifsilent
 
 [Code]
@@ -55,6 +54,17 @@ var
 begin
   { The tray app has no window, so close it (and its ngrok child) by name. }
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM {#AppExe}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+function StartupArguments(Param: String): String;
+var
+  AutoStart, StartTunnel: String;
+begin
+  AutoStart := 'off';
+  StartTunnel := 'off';
+  if WizardIsTaskSelected('autostart') then AutoStart := 'on';
+  if WizardIsTaskSelected('autostart\tunnel') then StartTunnel := 'on';
+  Result := '--autostart=' + AutoStart + ' --start-tunnel=' + StartTunnel;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -67,4 +77,11 @@ function InitializeUninstall(): Boolean;
 begin
   StopApp();
   Result := True;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  { The app created this Windows start-up entry, so remove it with the program. }
+  if CurUninstallStep = usUninstall then
+    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'mcp-access');
 end;

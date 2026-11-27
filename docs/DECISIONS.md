@@ -214,3 +214,15 @@ serves the SVG at `/logo.svg` (brand mark and favicon).
 The artwork is the "dark" variant: a solid white symbol and a white outline around the grey
 monitor, so the symbol stays visible on a dark taskbar (the first version used a transparent
 cut-out that turned dark on dark backgrounds).
+
+## D-028: Start-up options (Windows start + tunnel with the app)
+
+Two settings under `[app]`: `autostart` (Windows start-up entry) and `start_tunnel_on_launch`
+(start the tunnel whenever the app starts, if a tunnel domain is set). The config file is the
+source of truth and the app makes the Windows entry match it, so anything that writes the entry
+without the config would be undone at the next start. The installer therefore does not touch the
+registry itself: after copying files it runs `mcp-access.exe --autostart=on|off
+--start-tunnel=on|off`, which writes the config through the normal save path and creates or
+removes the entry, then exits. That run refuses to work while another copy is running (a running
+copy keeps its settings in memory and would overwrite the change); the installer closes the app
+first. Both options are also in the dashboard under Settings. Uninstalling removes the entry.

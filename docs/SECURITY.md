@@ -48,3 +48,10 @@ This document is extended in later milestones and audited in M8.
 - **Toasts show request text.** Approval toasts show the tool and a redacted, shortened summary
   (at most 120 characters); they can appear on a locked screen depending on Windows settings.
 - **Autostart** writes only the current user's `Run` key; no admin rights are used.
+
+## Tunnel start with the app
+
+`start_tunnel_on_launch` is off by default and is turned on only by an explicit choice (a wizard
+checkbox or the Settings page). Starting the tunnel exposes `/mcp` to the internet the same way
+the Start button does, so the existing protections (secret URL, approval mode, rate limit,
+blocklist) apply unchanged; the option only removes the click.

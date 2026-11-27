@@ -153,6 +153,9 @@ pub struct LimitsConfig {
 pub struct AppConfig {
     /// Start with Windows.
     pub autostart: bool,
+    /// Start the tunnel (and with it the public MCP link) every time the app starts. Off by
+    /// default: opening a tunnel to the internet is something the person opts into.
+    pub start_tunnel_on_launch: bool,
 }
 
 /// The whole configuration file.

@@ -36,6 +36,21 @@ fn old_file_without_version_is_migrated() {
 }
 
 #[test]
+fn startup_options_default_to_off_and_round_trip() {
+    let d = Config::default();
+    assert!(!d.app.autostart && !d.app.start_tunnel_on_launch);
+    let c = Config::from_toml_str(
+        "[app]
+start_tunnel_on_launch = true
+",
+    )
+    .unwrap();
+    assert!(c.app.start_tunnel_on_launch && !c.app.autostart);
+    let again = Config::from_toml_str(&c.to_toml_string().unwrap()).unwrap();
+    assert_eq!(again, c);
+}
+
+#[test]
 fn newer_schema_is_refused() {
     let r = Config::from_toml_str("schema_version = 999\n");
     assert!(matches!(r, Err(ConfigError::TooNew(999))));

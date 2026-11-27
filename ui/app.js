@@ -560,6 +560,7 @@
     $('s-ui-port').value = cfg.server.ui_port;
     $('s-mcp-port').value = cfg.server.mcp_port;
     $('s-autostart').checked = !!cfg.app.autostart;
+    $('s-start-tunnel').checked = !!cfg.app.start_tunnel_on_launch;
     show($('s-tunnel-note'), false);
     show($('s-ports-note'), false);
     showError('s-error', '');
@@ -616,6 +617,7 @@
       next.server.ui_port = intField('s-ui-port', 'Port antarmuka');
       next.server.mcp_port = intField('s-mcp-port', 'Port MCP');
       next.app.autostart = $('s-autostart').checked;
+      next.app.start_tunnel_on_launch = $('s-start-tunnel').checked;
     } catch (e) {
       showError('s-error', e.message);
       return;
