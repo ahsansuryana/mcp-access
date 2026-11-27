@@ -210,3 +210,7 @@ normal build needs neither Edge nor Python. `app/build.rs` embeds the icon and v
 exe. The tray icon is the logo plus a status dot (green/grey/amber/red) in the bottom-right corner
 and the blue "approval pending" badge top-right, replacing the plain coloured disc. The dashboard
 serves the SVG at `/logo.svg` (brand mark and favicon).
+
+The artwork is the "dark" variant: a solid white symbol and a white outline around the grey
+monitor, so the symbol stays visible on a dark taskbar (the first version used a transparent
+cut-out that turned dark on dark backgrounds).
